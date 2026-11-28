@@ -95,7 +95,7 @@ Tabelas, colunas, tipos e FKs seguem `modelo-dados.md §1`.
 - **Fluxo obrigatório de toda função:**
   1. CORS liberado só para o domínio de produção e o localhost de desenvolvimento;
   2. identificar quem chama a partir do JWT;
-  3. carregar o profile do chamador e checar papel, `ativo` e tenant **dentro da função**. Cascata: `super_admin` → `master_admin`; `master_admin` → `admin`/`user` do **próprio** tenant;
+  3. carregar o profile do chamador e checar papel, `ativo`, tenant e a **senha provisória já trocada**, **dentro da função** (`identificarChamador` do `_shared`; só a `trocar-senha` aceita a provisória, com `aceitarSenhaProvisoria`). Cascata: `super_admin` → `master_admin`; `master_admin` → `admin`/`user` do **próprio** tenant;
   4. validar a entrada com schema tipado;
   5. executar a operação privilegiada;
   6. gravar em `eventos_auditoria`;
@@ -103,11 +103,12 @@ Tabelas, colunas, tipos e FKs seguem `modelo-dados.md §1`.
 - **Cliente admin (chave secreta):** criado por requisição, nunca exportado de `_shared`, nunca usado para leitura que o cliente sob RLS resolveria. Toda consulta feita com ele filtra explicitamente pelo tenant do chamador.
 - **Criação de usuário:** `email_confirm: true` sempre. Se a criação do profile falhar, remover o usuário recém-criado do Auth (compensação) — nunca deixar usuário de Auth sem profile.
 - **Senha provisória:** gerada no servidor com gerador criptográfico; devolvida **uma única vez** ao chamador para repasse; nunca logada, persistida em claro nem gravada em auditoria. Reset de senha e desativação **encerram as sessões ativas** do usuário afetado.
-- **Resposta padrão:** sucesso `{ data }`; erro `{ error: { codigo, mensagem } }` com mensagem pt-BR amigável e status HTTP correto (400 validação, 401 sem sessão, 403 sem permissão, 404, 405 método fora de POST — recusado pelo `comCors` —, 409 conflito, 500). Nunca stack trace, mensagem do Postgres ou detalhe interno.
-- TypeScript strict, sem `any`, retorno explícito. Dependências `npm:`/`jsr:` com **versão fixada** no `deno.json` da função; lockfile versionado.
+- **Resposta padrão:** sucesso `{ data }`; erro `{ error: { codigo, mensagem } }` com mensagem pt-BR amigável e status HTTP correto (400 validação, 401 sem sessão, 403 sem permissão, 404, 405 método fora de POST — recusado pelo `comCors` —, 409 conflito, 500). O 400 de validação leva também `campos`, a mensagem de cada campo (`{ error: { codigo: 'entrada_invalida', mensagem, campos } }`, com a `mensagem` geral para a regra entre campos); o corpo que não é objeto JSON recebe `corpo_invalido`. Nunca stack trace, mensagem do Postgres ou detalhe interno.
+- TypeScript strict, sem `any`, retorno explícito. Dependências `npm:`/`jsr:` com **versão fixada** no `deno.json` da função; lockfile versionado. O `deno.lock` da pasta vale para os portões, e o deploy com `--use-api` não o envia (CLI 3.0.0): as dependências transitivas são resolvidas no deploy, e o job `integracao` testa o que foi publicado no dev.
 - Logs sem senha, token, chave ou dado pessoal desnecessário.
 - `deno test` para a lógica (regras de cascata, validação, geração de senha) — TDD a partir da Fase 1.
-- Testes de integração contra as funções publicadas no **dev**. Deploy: no dev pelo MCP (`deploy_edge_function`); em produção só pelo CI, a partir do código versionado.
+- Testes de integração contra as funções publicadas no **dev**: ficam em `functions/_integracao/` (`*.integracao.ts`, fora do `deno test` dos portões) e rodam pelo `deno task integracao`. O job `integracao` do PR publica no dev as funções da branch e roda esses testes.
+- **Deploy:** no dev, durante o trabalho, pelo MCP (`deploy_edge_function`) ou pelo CLI (`functions deploy --remote=<dev> --use-api`, o comando do job `integracao`); em produção só pelo CI, a partir do código versionado.
 
 ## 9. Chaves e segredos
 
@@ -118,8 +119,8 @@ Tabelas, colunas, tipos e FKs seguem `modelo-dados.md §1`.
 
 ## 10. Seed e ambientes
 
-- `seed.sql` é **só do dev** (aplicado pelo MCP): no mínimo 2 empresas fictícias (para testar isolamento) e um usuário de cada papel. Nunca dado real; nunca aplicado em produção.
-- **Repositório público:** o seed não traz senha em claro; as senhas dos usuários fictícios do dev ficam fora do git (`.env.local`).
+- `seed.sql` é **só do dev**, aplicado pelo MCP ou por `db query --remote=<dev> --file` (no CI, pelo job `integracao`; nunca `--include-seed`): no mínimo 2 empresas fictícias (para testar isolamento) e um usuário de cada papel. Nunca dado real; nunca aplicado em produção. É idempotente e não apaga nada, porque a auditoria imutável prende no dev o que a integração cria.
+- **Repositório público:** o seed não traz senha em claro, só o hash bcrypt. O valor fica fora do git, na variável `SENHA_SEED_DEV`: no `.env.local` da raiz e no secret de mesmo nome do environment `development`.
 - O **catálogo de permissões** (`modulos`, `funcionalidades`, `abas`, `permissoes`) é **migration**, não seed — precisa existir em produção. Gerado a partir do objeto de menu.
 - **Primeiro `super_admin` em produção:** procedimento manual documentado no plano da Fase 1 — nunca seed ou migration com credencial.
 - **Ambientes:** dev = projeto online `maxis` (us-west-2) — MCP com escrita, testes e seed; produção = projeto online em São Paulo (`sa-east-1`) — escrita só pelo CI, MCP somente leitura. Mesma versão major do Postgres nos dois. Sem Supabase local e sem staging (raiz §9).
@@ -147,6 +148,8 @@ Tabelas, colunas, tipos e FKs seguem `modelo-dados.md §1`.
 | `npx supabase config diff --remote=<ref> --exit-code` | `config.toml` × projeto (dev ou produção); só lê, e diferença sai 2 |
 | `npx supabase config push --remote=<dev> --yes` | Aplica o `config.toml` no dev (a produção recebe pelo deploy-backend) |
 | `npx supabase db push --remote=<dev> --skip-vault --yes` | Reserva para aplicar migration no dev (§2); antes, o mesmo com `--dry-run` |
+| `npx supabase db query --remote=<dev> --file <arquivo> --yes` | Roda um arquivo SQL no dev como dono do banco: o seed (§10), ensaio com rollback, conferência |
+| `npx supabase functions deploy --remote=<dev> --use-api --yes` | Publica no dev as funções da pasta, como o job `integracao` (§8); a produção recebe pelo deploy-backend |
 
 **Edge Functions:** em `supabase/functions/`, com o Deno 2.9.8.
 
@@ -155,7 +158,9 @@ Tabelas, colunas, tipos e FKs seguem `modelo-dados.md §1`.
 | `deno fmt --check` · `deno fmt` | Formatação: confere · grava |
 | `deno lint` | Lint |
 | `deno check` | Tipos |
-| `deno test` | Testes |
+| `deno test -P` | Testes. O `-P` aplica o `test.permissions` do `deno.json`, que concede só ambiente (o `@supabase/server` lê variáveis de ambiente ao carregar); rede e arquivos seguem negados |
+| `deno task hash-senha-seed` | Gera o hash bcrypt da senha do seed do dev (§10), a partir do `.env.local` |
+| `deno task integracao` | Testes de integração contra as funções publicadas no dev (§8) |
 
-- **Portões** (os do job `edge-functions` do CI): os quatro verdes antes de todo commit. O CI também barra `deno-lint-ignore`, `@ts-ignore` e `@ts-nocheck` em `supabase/functions/`. O `deno.lock` é congelado: dependência nova só entra com `--frozen=false`, de propósito.
-- O job `banco` do CI roda o `migration list`, o `config diff` e o `test db` contra o dev.
+- **Portões** (os do job `edge-functions` do CI): os quatro primeiros verdes antes de todo commit. O CI também barra `deno-lint-ignore`, `@ts-ignore` e `@ts-nocheck` em `supabase/functions/`. O `deno.lock` é congelado: dependência nova só entra com `--frozen=false`, de propósito.
+- O job `banco` do CI roda o `migration list`, o `config diff` e o `test db` contra o dev; o `integracao`, só nos PRs, publica as funções no dev, reaplica o seed e roda o `deno task integracao`.
