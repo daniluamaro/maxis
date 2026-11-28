@@ -83,7 +83,7 @@
 | 6 | Auth endurecido e política de senha (dev + produção) | 1.6 | ✅ |
 | 7 | Seed do dev | 1.7 | ✅ |
 | 8 | Código compartilhado das Edge Functions | 1.8 | ✅ |
-| 9 | Edge Function `provisionar-usuario` e o job `integracao` do CI | 1.9 | 🔄 |
+| 9 | Edge Function `provisionar-usuario` e o job `integracao` do CI | 1.9 | ✅ |
 | 10 | Edge Function `trocar-senha` | 1.10 | ⬜ |
 | 11 | Primeiro `super_admin` em produção | 1.11 | ⬜ |
 | 12 | Fechamento da fase | 1.12 | ⬜ |
@@ -1413,6 +1413,23 @@ Fora do commit: `.claude/`. Próximo: o run verde do `integracao`, depois a apro
   - o deploy no dev pelo MCP ou pelo CLI.
 - **§10:** o seed pelo MCP ou pelo `db query --file` (no CI, pelo `integracao`; nunca `--include-seed`), idempotente; só o hash bcrypt, com o valor na `SENHA_SEED_DEV` do `.env.local` e do secret do `development`.
 - **§12:** o `db query --file` e o `functions deploy --use-api` no dev; `deno test -P`, `deno task hash-senha-seed` e `deno task integracao`; o job `integracao` ao lado do `banco`. |
+| 28/11/2026 | Danilo aprova o STEP 1.9 (PR #25).
+
+**📋 da §2 do plano:** token com escopo não se edita depois de criado. O primeiro token novo, com Edge Functions em leitura-escrita, não tinha todas as leituras que o `config diff` do `banco` exige (oito: Database Config, Database, SSL Enforcement, Network Restrictions, Auth Config, Data API Config, Realtime Config e Storage Config), e o `banco` falhou com "Access denied". O Danilo criou o `ci-maxis-dev-v3` com a tabela completa, trocou o `SUPABASE_ACCESS_TOKEN` do `development` (15:42Z) e apagou os anteriores. `SENHA_SEED_DEV` cadastrado.
+
+**CI do PR** (run 46160492432, 2ª tentativa dos jobs que falharam):
+- `frontend`, `banco`, `edge-functions` e `integracao` verdes;
+- no `integracao`: a `provisionar-usuario` publicada no dev (só o que o `index.ts` alcança, mais o `deno.json` dela); o seed sem nada a gravar; os 12 passos da integração em 21 s;
+- log sem segredo: token e senha só como `***`; o único `sb_secret_` é a regex do passo que procura chave no build.
+
+**Ruleset `main`:** `integracao` nos checks obrigatórios, com a aprovação do Danilo: `frontend`, `banco`, `edge-functions` e `integracao`.
+
+**Aceitos com o "ok" do merge:**
+- os quatro desvios do registro do código concluído (RPC transacional; deploy no dev pelo CLI; 403 `empresa_nao_permitida` ao `master_admin` que informa a empresa; troca de senha simulada pela marca no banco);
+- os riscos registrados na §8 do plano;
+- as propostas: Fase 2 com os dois formatos de 401; Fase 4 com a listagem dos usuários do Auth sem profile.
+
+**No merge:** a migration da RPC pelo `db push` e a `provisionar-usuario` publicada na produção pelo deploy-backend. O resultado e a conferência pós-merge entram no 1º commit da branch do STEP 1.10. |
 
 ---
 
