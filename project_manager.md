@@ -1430,6 +1430,27 @@ Fora do commit: `.claude/`. Próximo: o run verde do `integracao`, depois a apro
 - as propostas: Fase 2 com os dois formatos de 401; Fase 4 com a listagem dos usuários do Auth sem profile.
 
 **No merge:** a migration da RPC pelo `db push` e a `provisionar-usuario` publicada na produção pelo deploy-backend. O resultado e a conferência pós-merge entram no 1º commit da branch do STEP 1.10. |
+| 28/11/2026 | **Merge do PR #25 (STEP 1.9): deploy, produção conferida e pós-merge** (registrados na abertura do STEP 1.10, branch `chore/step-1.10-trocar-senha`).
+
+**Merge com rebase** em 28/11/2026 16:31:23Z (commit `d618a11`, branch apagada), depois do CI verde no commit da aprovação `2cdb4f7` (run 46165263173, já com o `integracao` obrigatório no ruleset). O "ok" do merge foi o "1 sim, 2 sim, 3 ok" do Danilo.
+
+**Deploy** (run 46165603969):
+- seis jobs verdes e o `integracao` pulado (só roda em PR), na ordem: o deploy-backend terminou às 16:34:10 e o deploy-frontend começou às 16:34:14;
+- `db push`: aplicou a `20261128000208_f01_cria_rpc_registrar_usuario_provisionado`;
+- `config push`: API, banco, Auth e Storage "up to date";
+- a `provisionar-usuario` publicada na produção com `--use-api`: os cinco arquivos da função e os cinco do `_shared` que ela alcança;
+- no ar, o build novo (`last-modified` 16:34:19 GMT): `/` com 200, rota inexistente com 404;
+- log público sem segredo (varredura de chave secreta, token do Supabase, JWT, URL com senha e token do GitHub: nada; 22 linhas mascaradas).
+
+**Produção, só leitura:**
+- MCP `supabase-prod`: as dez migrations; advisors de segurança sem alerta; `empresas`, `profiles`, `eventos_auditoria` e `auth.users` vazias; a RPC `security invoker`, volátil, `search_path` vazio, retorno `void`, uma só assinatura, `execute` só da `service_role`;
+- a função por HTTP, sem sessão: preflight do domínio de produção com 204 e a origem dele; **localhost e outra origem com 403** `origem_nao_permitida` (fecha, na produção, a pendência do STEP 0.11); sem `apikey`, 401 da plataforma (`verify_jwt` ligado); com a publishable e sem sessão, 401 `sessao_invalida` da função.
+
+**Pós-merge na `main`:**
+- `npm ci --ignore-scripts` limpo e os cinco portões verdes (178 testes; o Prettier só acusa o `.claude/settings.json`, local e não versionado);
+- `npm audit --omit=dev`: 0 alertas; todas as dependências: 11 moderados, nenhum alto ou crítico;
+- os quatro portões do Deno verdes com cache vazio (`deno test -P`, 111 testes);
+- `git fetch --prune`: só a `main`. |
 
 ---
 
