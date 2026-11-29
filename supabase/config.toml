@@ -246,7 +246,15 @@ double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
 enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
+# Maxis (STEP 1.10, decisão do Danilo): desligado. Depois de 24h de sessão ele exige um código por
+# e-mail, que sem SMTP não chega (ninguém trocaria a senha), e antes disso não pede nada. Quem fecha
+# a troca sem a senha atual é o `require_current_password`, abaixo.
 secure_password_change = false
+# Maxis (STEP 1.10, decisão do Danilo): a troca de senha exige a senha atual, inclusive pelo caminho
+# direto do Auth (`updateUser` com o token do próprio usuário) — uma sessão roubada não troca a
+# senha. A Edge Function `trocar-senha` manda a senha atual nas duas trocas, a obrigatória e a
+# voluntária. Chave do CLI 3.1.0+: o 3.0.0 a ignorava em silêncio.
+require_current_password = true
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
 max_frequency = "1m0s"
 # Number of characters used in the email OTP.
