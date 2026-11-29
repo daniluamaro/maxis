@@ -428,6 +428,10 @@ deno_version = 2
 verify_jwt = true
 import_map = "./functions/provisionar-usuario/deno.json"
 
+[functions.trocar-senha]
+verify_jwt = true
+import_map = "./functions/trocar-senha/deno.json"
+
 [analytics]
 enabled = true
 port = 54327
