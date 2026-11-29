@@ -32,7 +32,7 @@
   },
   "tasks": {
     "hash-senha-seed": "deno run --no-prompt --allow-read=../../.env.local _seed/hashDaSenha.ts",
-    "integracao": "deno test --no-prompt -P=integracao _integracao/provisionarUsuario.integracao.ts"
+    "integracao": "deno test --no-prompt -P=integracao _integracao/provisionarUsuario.integracao.ts _integracao/trocarSenha.integracao.ts"
   },
   "test": {
     "permissions": { "env": true }
