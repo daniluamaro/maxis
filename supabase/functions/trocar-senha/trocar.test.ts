@@ -231,7 +231,7 @@ Deno.test('a recusa da nova senha pelo Auth vira 400 no campo dela, sem registra
 });
 
 Deno.test('sessão que o Auth não reconhece mais: 401, sem registrar', async () => {
-  for (const codigo of ['session_not_found', 'bad_jwt', 'user_not_found']) {
+  for (const codigo of ['session_not_found', 'bad_jwt', 'no_authorization', 'user_not_found']) {
     const doProjeto = projeto({ trocar: recusaDoAuth(403, codigo) });
 
     const { status, corpo } = await trocar(PEDIDO, doProjeto);
