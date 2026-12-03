@@ -65,6 +65,9 @@ Deno.test('uma senha atual acima de 72 bytes nunca confere: recusada sem ir ao A
   assertEquals(await camposRecusados({ ...VALIDA, senha_atual: 'a1'.repeat(37) }), {
     senha_atual: 'A senha atual não confere.',
   });
+  // Exatamente 72 bytes ainda é uma senha possível (o limite do bcrypt), e segue para o Auth
+  const noLimite = { ...VALIDA, senha_atual: 'a1'.repeat(36) };
+  assertEquals(await ler(noLimite), { ok: true, valor: noLimite });
 });
 
 Deno.test('as senhas vêm como texto', async () => {
