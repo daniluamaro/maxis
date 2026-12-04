@@ -61,13 +61,10 @@ Deno.test('a senha atual é obrigatória, nas duas trocas', async () => {
   });
 });
 
-Deno.test('uma senha atual acima de 72 bytes nunca confere: recusada sem ir ao Auth', async () => {
-  assertEquals(await camposRecusados({ ...VALIDA, senha_atual: 'a1'.repeat(37) }), {
-    senha_atual: 'A senha atual não confere.',
-  });
-  // Exatamente 72 bytes ainda é uma senha possível (o limite do bcrypt), e segue para o Auth
-  const noLimite = { ...VALIDA, senha_atual: 'a1'.repeat(36) };
-  assertEquals(await ler(noLimite), { ok: true, valor: noLimite });
+Deno.test('o tamanho da senha atual não é regra de entrada: quem responde é a conferência', async () => {
+  // Acima de 72 bytes ela nunca confere, mas a resposta é a de senha errada (o handler), não 400
+  const longa = { ...VALIDA, senha_atual: 'a1'.repeat(37) };
+  assertEquals(await ler(longa), { ok: true, valor: longa });
 });
 
 Deno.test('as senhas vêm como texto', async () => {

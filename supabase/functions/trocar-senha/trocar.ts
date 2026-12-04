@@ -20,10 +20,19 @@ const esquemaDaRecusa = z.object({
 const SENHA_ATUAL_INCORRETA = new Set(['current_password_invalid', 'current_password_required']);
 const SESSAO_INVALIDA = new Set([
   'session_not_found',
+  'session_expired',
   'bad_jwt',
   'no_authorization',
   'user_not_found',
 ]);
+
+// O bcrypt do Auth guarda até 72 bytes, e toda senha gravada passou por esse limite: uma senha atual
+// maior nunca confere
+const BYTES_MAXIMOS = 72;
+
+function senhaAtualIncorreta(): Resultado<never> {
+  return { ok: false, resposta: erro(401, 'senha_atual_incorreta', 'A senha atual não confere.') };
+}
 
 /**
  * A Edge Function `trocar-senha` (plano da Fase 1, STEP 1.10): a única saída da senha provisória,
@@ -68,6 +77,10 @@ async function trocarNoAuth(
   entrada: EntradaDaTroca,
   opcoes: OpcoesDoChamador,
 ): Promise<Resultado<undefined>> {
+  if (new TextEncoder().encode(entrada.senha_atual).length > BYTES_MAXIMOS) {
+    return senhaAtualIncorreta();
+  }
+
   const { data: env, error: falhaDoAmbiente } = resolveEnv(opcoes.ambiente);
   const chavePublishable = env?.publishableKeys.default;
   if (falhaDoAmbiente || !chavePublishable) {
@@ -93,12 +106,7 @@ async function trocarNoAuth(
 
   const recusa = esquemaDaRecusa.safeParse(await resposta.json().catch(() => null));
   const codigo = recusa.success ? recusa.data.code : undefined;
-  if (codigo && SENHA_ATUAL_INCORRETA.has(codigo)) {
-    return {
-      ok: false,
-      resposta: erro(401, 'senha_atual_incorreta', 'A senha atual não confere.'),
-    };
-  }
+  if (codigo && SENHA_ATUAL_INCORRETA.has(codigo)) return senhaAtualIncorreta();
   if (codigo === 'same_password') {
     return {
       ok: false,
@@ -120,6 +128,18 @@ async function trocarNoAuth(
     return {
       ok: false,
       resposta: erro(401, 'sessao_invalida', 'Sua sessão expirou. Entre de novo.'),
+    };
+  }
+  // O Maxis desativa pelo profile, que o `identificarChamador` já confere; o ban do Auth é a mesma
+  // suspensão, com a mesma resposta
+  if (codigo === 'user_banned') {
+    return {
+      ok: false,
+      resposta: erro(
+        403,
+        'usuario_inativo',
+        'Seu acesso está suspenso. Procure o administrador da sua empresa.',
+      ),
     };
   }
   // Só o código: a mensagem do Auth não ajuda e pode mudar

@@ -231,7 +231,14 @@ Deno.test('a recusa da nova senha pelo Auth vira 400 no campo dela, sem registra
 });
 
 Deno.test('sessão que o Auth não reconhece mais: 401, sem registrar', async () => {
-  for (const codigo of ['session_not_found', 'bad_jwt', 'no_authorization', 'user_not_found']) {
+  const codigos = [
+    'session_not_found',
+    'session_expired',
+    'bad_jwt',
+    'no_authorization',
+    'user_not_found',
+  ];
+  for (const codigo of codigos) {
     const doProjeto = projeto({ trocar: recusaDoAuth(403, codigo) });
 
     const { status, corpo } = await trocar(PEDIDO, doProjeto);
@@ -239,6 +246,37 @@ Deno.test('sessão que o Auth não reconhece mais: 401, sem registrar', async ()
     assertEquals([status, corpo.error?.codigo], [401, 'sessao_invalida'], codigo);
     assertFalse(registrou(doProjeto), codigo);
   }
+});
+
+Deno.test('usuário banido no Auth: 403 de acesso suspenso, sem registrar', async () => {
+  const doProjeto = projeto({ trocar: recusaDoAuth(403, 'user_banned') });
+
+  const { status, corpo } = await trocar(PEDIDO, doProjeto);
+
+  assertEquals([status, corpo.error?.codigo], [403, 'usuario_inativo']);
+  assertFalse(registrou(doProjeto));
+});
+
+Deno.test('senha atual acima de 72 bytes: 401 como qualquer senha errada, sem ir ao Auth', async () => {
+  const doProjeto = projeto();
+
+  const { status, corpo } = await trocar({ ...PEDIDO, senha_atual: 'a1'.repeat(37) }, doProjeto);
+
+  assertEquals([status, corpo.error?.codigo], [401, 'senha_atual_incorreta']);
+  assertFalse(chegouAoAuth(doProjeto));
+  assertFalse(registrou(doProjeto));
+});
+
+Deno.test('senha atual de exatamente 72 bytes (o limite do bcrypt) segue para o Auth', async () => {
+  const doProjeto = projeto();
+
+  const { status } = await trocar({ ...PEDIDO, senha_atual: 'a1'.repeat(36) }, doProjeto);
+
+  assertEquals(status, 200);
+  assertEquals(chamada(doProjeto, 'PUT', '/auth/v1/user')?.corpo, {
+    password: SENHA_NOVA,
+    current_password: 'a1'.repeat(36),
+  });
 });
 
 Deno.test('outra falha do Auth: 500, sem registrar, com só o código no log', async () => {
