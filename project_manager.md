@@ -84,7 +84,7 @@
 | 7 | Seed do dev | 1.7 | ✅ |
 | 8 | Código compartilhado das Edge Functions | 1.8 | ✅ |
 | 9 | Edge Function `provisionar-usuario` e o job `integracao` do CI | 1.9 | ✅ |
-| 10 | Edge Function `trocar-senha` | 1.10 | ⬜ |
+| 10 | Edge Function `trocar-senha` | 1.10 | ✅ |
 | 11 | Primeiro `super_admin` em produção | 1.11 | ⬜ |
 | 12 | Fechamento da fase | 1.12 | ⬜ |
 
@@ -125,9 +125,10 @@
 | 22 | `CLAUDE.md §1` | "Plano Pro na conclusão do SaaS" → **plano Pro desde nov/2026**, nos dois projetos: assinado pelo Danilo depois da pausa da produção no 1º deploy (o plano free pausa projeto parado). | ✅ Aplicada em 14/11/2026 |
 | 23 | `CLAUDE.md §1/§5` | Domínio de produção **`maxis.vemperformar.com.br`** no lugar de `maxis.performargestao.com.br`, informado por engano no início do projeto (§1 Domínio; §5 Site URL e Redirect). | ✅ Aplicada em 14/11/2026 |
 | 24 | `supabase/CLAUDE.md §8/§10/§12` | Integração das Edge Functions **no CI, contra o dev** (decisão 11 da Fase 1). **§8:** o deploy no dev deixa de ser só pelo MCP: o job `integracao` do PR publica no dev as funções da branch e roda os testes de integração. **§10:** o seed do dev é aplicado pelo MCP ou por `db query --remote=<dev> --file` (no CI, pelo job `integracao`; nunca `--include-seed`); traz só o hash bcrypt da senha, cujo valor fica no `.env.local` e no secret do `development`; é idempotente e não apaga nada, porque a auditoria imutável prende no dev o que a integração cria. **§12:** os comandos `db query --remote=<dev>` e `functions deploy --remote=<dev> --use-api`. **Complemento (22/11/2026, STEP 1.7):** §10: o valor da senha fica na variável `SENHA_SEED_DEV`, no `.env.local` da raiz e no secret de mesmo nome do `development`; §12: o comando `deno task hash-senha-seed` (em `supabase/functions`), que gera o hash do seed. **Complemento proposto (28/11/2026, STEP 1.9):** §8: durante o trabalho, o deploy no dev também pelo CLI (`functions deploy --remote=<dev> --use-api`, o comando do job); os testes de integração ficam em `functions/_integracao/` (`*.integracao.ts`, fora do `deno test` dos portões) e rodam pelo `deno task integracao`; o `deno.lock` da pasta vale para os portões, e o deploy com `--use-api` não o envia (CLI 3.0.0): as dependências transitivas são resolvidas no deploy, e o job `integracao` testa o que foi publicado no dev. §12: o comando `deno task integracao`. | ✅ Aplicada em 28/11/2026, com os dois complementos (o de 28/11 aprovado na mesma data) |
-| 25 | `supabase/CLAUDE.md §10` | Exceção ao "`config.toml` como fonte única do Auth": a **alocação de conexões do Auth** (Dashboard → Authentication → Performance → Connection management: percentual, 17% das conexões máximas) não tem chave no `config.toml` do CLI 3.0.0 — o `db_max_pool_size` só existe na API de gestão (conferido no binário). Fica configurada no Dashboard, igual nos dois projetos, e é conferida pelos advisors (`npx supabase db advisors --remote=<ref>`, que acusa `auth_db_connections_absolute`). Rever quando o CLI mapear a chave. | Aprovada (21/11/2026) · aplicar sob autorização (até o fechamento da Fase 1) |
+| 25 | `supabase/CLAUDE.md §10` | Exceção ao "`config.toml` como fonte única do Auth": a **alocação de conexões do Auth** (Dashboard → Authentication → Performance → Connection management: percentual, 17% das conexões máximas) não tem chave no `config.toml` do CLI 3.0.0 — o `db_max_pool_size` só existe na API de gestão (conferido no binário). Fica configurada no Dashboard, igual nos dois projetos, e é conferida pelos advisors (`npx supabase db advisors --remote=<ref>`, que acusa `auth_db_connections_absolute`). Rever quando o CLI mapear a chave. **Complemento proposto (STEP 1.10):** a proteção contra senha vazada (HIBP, `password_hibp_enabled` na API de gestão) também fica no Dashboard (Authentication → Sign In / Providers → Email → "Prevent use of leaked passwords"), ligada nos dois projetos: nenhuma versão do CLI tem a chave, nem a 3.4.0. É conferida pelos advisors (`auth_leaked_password_protection`). | Aprovada (21/11/2026) · aplicar sob autorização (até o fechamento da Fase 1) · complemento proposto em 03/12/2026 |
 | 26 | `supabase/CLAUDE.md §5/§6` | `security definer` **só no `private`**. **§6:** sai a exceção "(ou RPC pública com justificativa no plano da fase)"; a RPC que precisa passar por cima da RLS é `security invoker` e chama a função `security definer` do `private`. **§5:** no `private`, `authenticated` executa as funções de policy **e as que uma RPC chama**. Motivo: o advisor acusa definer em `public` executável por `authenticated` (regra 0029, WARN), e o guardião passou a barrar (regra 5). Padrão aplicado no STEP 1.5 (`obter_meu_acesso()` → `private.acesso_atual()`). | ✅ Aplicada em 22/11/2026 |
 | 27 | `supabase/CLAUDE.md §8/§12` | Registrar o que o STEP 1.8 fixou no `_shared`. **§8, passo 3 do fluxo:** além de papel, `ativo` e tenant, a função confere que a **senha provisória já foi trocada**; só a `trocar-senha` aceita a provisória (`identificarChamador`, `aceitarSenhaProvisoria`). **§8, resposta padrão:** o 400 de validação leva também `campos`, a mensagem de cada campo: `{ error: { codigo: 'entrada_invalida', mensagem, campos } }`, com a `mensagem` geral para a regra entre campos; o corpo que não é objeto JSON recebe `corpo_invalido`. **§12:** `deno test -P` no lugar de `deno test`: o `@supabase/server` lê variáveis de ambiente ao carregar, e o `test.permissions` do `deno.json` concede só ambiente (rede e arquivos seguem negados). | ✅ Aplicada em 28/11/2026, junto com a #24 |
+| 28 | `supabase/CLAUDE.md §8` | "o deploy com `--use-api` não o envia (CLI 3.0.0)" → "(conferido no CLI 3.0.0 e no 3.4.0)": o CLI foi para a 3.4.0 no STEP 1.10 (a chave `require_current_password`), e o deploy continua sem o `deno.lock`. | Proposta (03/12/2026) · aplicar sob autorização |
 
 ---
 
@@ -1430,6 +1431,84 @@ Fora do commit: `.claude/`. Próximo: o run verde do `integracao`, depois a apro
 - as propostas: Fase 2 com os dois formatos de 401; Fase 4 com a listagem dos usuários do Auth sem profile.
 
 **No merge:** a migration da RPC pelo `db push` e a `provisionar-usuario` publicada na produção pelo deploy-backend. O resultado e a conferência pós-merge entram no 1º commit da branch do STEP 1.10. |
+| 28/11/2026 | **Merge do PR #25 (STEP 1.9): deploy, produção conferida e pós-merge** (registrados na abertura do STEP 1.10, branch `chore/step-1.10-trocar-senha`).
+
+**Merge com rebase** em 28/11/2026 16:31:23Z (commit `d618a11`, branch apagada), depois do CI verde no commit da aprovação `2cdb4f7` (run 46165263173, já com o `integracao` obrigatório no ruleset). O "ok" do merge foi o "1 sim, 2 sim, 3 ok" do Danilo.
+
+**Deploy** (run 46165603969):
+- seis jobs verdes e o `integracao` pulado (só roda em PR), na ordem: o deploy-backend terminou às 16:34:10 e o deploy-frontend começou às 16:34:14;
+- `db push`: aplicou a `20261128000208_f01_cria_rpc_registrar_usuario_provisionado`;
+- `config push`: API, banco, Auth e Storage "up to date";
+- a `provisionar-usuario` publicada na produção com `--use-api`: os cinco arquivos da função e os cinco do `_shared` que ela alcança;
+- no ar, o build novo (`last-modified` 16:34:19 GMT): `/` com 200, rota inexistente com 404;
+- log público sem segredo (varredura de chave secreta, token do Supabase, JWT, URL com senha e token do GitHub: nada; 22 linhas mascaradas).
+
+**Produção, só leitura:**
+- MCP `supabase-prod`: as dez migrations; advisors de segurança sem alerta; `empresas`, `profiles`, `eventos_auditoria` e `auth.users` vazias; a RPC `security invoker`, volátil, `search_path` vazio, retorno `void`, uma só assinatura, `execute` só da `service_role`;
+- a função por HTTP, sem sessão: preflight do domínio de produção com 204 e a origem dele; **localhost e outra origem com 403** `origem_nao_permitida` (fecha, na produção, a pendência do STEP 0.11); sem `apikey`, 401 da plataforma (`verify_jwt` ligado); com a publishable e sem sessão, 401 `sessao_invalida` da função.
+
+**Pós-merge na `main`:**
+- `npm ci --ignore-scripts` limpo e os cinco portões verdes (178 testes; o Prettier só acusa o `.claude/settings.json`, local e não versionado);
+- `npm audit --omit=dev`: 0 alertas; todas as dependências: 11 moderados, nenhum alto ou crítico;
+- os quatro portões do Deno verdes com cache vazio (`deno test -P`, 111 testes);
+- `git fetch --prune`: só a `main`. |
+| 03/12/2026 | **STEP 1.10 — Edge Function `trocar-senha` concluída** (branch `chore/step-1.10-trocar-senha`, PR). Aberto em 28/11/2026.
+
+**Decisões do Danilo (28/11/2026), as recomendadas:**
+1. **Caminho direto do Auth:** `require_current_password = true` (a opção "exigir a senha atual") e `secure_password_change = false`. No código do GoTrue v2.199.0 (a versão do dev), o `secure_password_change` não pede nada nas primeiras 24h da sessão e depois exige um código por e-mail, que sem SMTP não chega. Consequência: a `trocar-senha` pede a senha atual também na troca obrigatória (desvio da decisão 5).
+2. **Onde fica a opção:** no `config.toml`, com o CLI 3.0.0 → **3.4.0** (o 3.0.0 ignorava a chave em silêncio; a 3.1.0 a trouxe). O 3.4.0 conferido antes: `config diff` sem diferença nos dois projetos, e a contraprova com a chave ligada acusa.
+3. **HIBP:** ligar nos dois projetos, pelo Dashboard (nenhuma versão do CLI tem a chave). O Danilo ligou em 03/12/2026.
+4. **Registro da troca:** a RPC `registrar_senha_alterada()` numa transação (perguntado no portão do `apply_migration`, depois do RED e do ensaio).
+
+**Entregue:**
+- migration `20261128204324_f01_cria_rpc_registrar_senha_alterada`: `security invoker`, `search_path` vazio, `execute` só da `service_role`; desmarca a provisória, grava `senha_alterada_em` e `updated_by` e o evento `usuario.senha_alterada` com `{ obrigatoria }`, lido do banco com `for update`. Teste pgTAP com 23 asserções; `modelo-dados.md` (§4, §5.2, §5.3, §11) e tipos do frontend no mesmo commit (iguais à saída do `gen types`);
+- `functions/trocar-senha/`: `index.ts`, `trocar.ts` (o handler), `entrada.ts` (o schema) e o `deno.json` da função. A troca vai pelo `PUT /auth/v1/user` com o token do chamador e a `current_password`: o Auth confere a senha atual, a política, o HIBP e a senha igual e encerra as demais sessões, mantendo a atual. O admin (`updateUserById`) não confere a senha atual e encerra todas, inclusive a atual (conferido no código do GoTrue);
+- `config.toml`: `require_current_password = true` e `[functions.trocar-senha]` com `verify_jwt = true` e o `import_map`; o `config push` aplicou no dev;
+- `functions/_integracao/trocarSenha.integracao.ts` (9 passos) e, no `apoio.ts`, sessão com renovação, o caminho direto do Auth e a Data API com o token do usuário. A task `integracao` lista as duas suítes;
+- na suíte da `provisionar-usuario`, o `master_admin` novo sai da senha provisória pela `trocar-senha`, no lugar da marca gravada direto no banco (desvio 4 do STEP 1.9), e o rastro dele confere os dois eventos.
+
+**Verificado (no dev):**
+- RED antes de cada GREEN: a integração contra o dev antes da função (a função ausente, o caminho direto trocando sem a senha atual e a senha vazada aceita), o pgTAP antes da migration (20 de 23 falhando) e os unitários antes de cada módulo;
+- pgTAP pelo `test db` (com o CLI 3.4.0): 10 arquivos, 297 asserções, PASS; guardião verde;
+- Deno: os quatro portões verdes, 134 testes (111 + 23);
+- integração: as 2 suítes, 21 passos, verdes (a `trocar-senha` em 45 s);
+- mutação: a função com 40 mutantes (38 pegos, 1 equivalente: descartar o corpo da resposta de sucesso; 1 que o TypeScript barra); a RPC com 24 (23 pegos, 1 equivalente: tirar o `for update`, que só importa em trocas simultâneas);
+- advisors do dev: segurança sem alerta (o `auth_leaked_password_protection` saiu com o HIBP); performance só com o `multiple_permissive_policies` aceito no 1.2;
+- logs da função no dev: nenhuma senha, nenhum e-mail;
+- deploy pelo CLI 3.4.0: envia só o que o `index.ts` alcança, e ainda sem o `deno.lock` (risco da §8 revisto);
+- `config diff`: o dev sem diferença; a produção só com o `require_current_password`, que chega no merge.
+
+**Desvios do plano:**
+1. a senha atual exigida também na troca obrigatória (decisão do Danilo; o Auth passa a exigir em toda troca);
+2. a troca pelo endpoint do próprio usuário, não pelo admin: o encerramento das demais sessões é do Auth, no mesmo passo;
+3. o profile e o evento pela RPC transacional (decisão do Danilo), e não o `registrarEvento` do 1.8;
+4. o CLI 3.0.0 → 3.4.0, para a chave do `config.toml`;
+5. o `cross-spawn` 7.0.6 → 7.1.2 no lockfile (decisão do Danilo, 05/12/2026). O job `frontend` do PR caiu no `npm audit` com um alerta crítico novo (GHSA-ghv9-86vm-4v8m) e dois altos (GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), publicados em 01/12 e 04/12, depois do último CI verde do `main`. É dependência só de desenvolvimento (vem do ESLint), as três falhas são só do Windows, e o `main` tinha a mesma versão. A 7.1.2 fica na faixa `^7.0.6` do ESLint, sem mudar o `package.json`; a 8.0.0 tem mudanças incompatíveis. Conferido: integridade igual à do registro, `npm audit signatures` ok, `npm audit --omit=dev` 0, todas as dependências com 11 moderados (a base) e nenhum alto ou crítico, cinco portões verdes.
+
+**Decidido para depois (Danilo, 05/12/2026):** os moderados do `minimatch`, a base aceita no STEP 0.12 porque não tinham correção, agora têm: ESLint 10.16.0 e typescript-eslint 8.74.0, sem versão major. Vão num PR de dependências próprio, fora do 1.10.
+
+**Achados:**
+- ao ligar o HIBP no Dashboard, o provedor de e-mail do dev ficou desligado (`email_provider_disabled` no login; no `config diff`, `auth.email.enable_signup` remoto falso). O `config push` do dev restaurou o `config.toml`. A produção ficou só com a diferença esperada;
+- o código do Auth para senha atual errada é `current_password_invalid` (o nome da constante no GoTrue é outro);
+- o `db query` do CLI 3.4.0 exige `--yes` (ou `--read-only`) também para leitura com saída JSON; a suíte e o CI já passam `--yes`;
+- o `test db` com mais de ~16 arquivos passa de 5 min e o `psql` deixa de conectar no pooler (`EAUTHQUERY`): a mutação da RPC rodou em lotes;
+- `deno fmt <pasta da função>` usa o `deno.json` da função, sem a configuração de formatação: rodar sempre o `deno fmt` da pasta das funções, como o CI;
+- versões que saíram durante o STEP, não adotadas: `@supabase/server` 1.10.0, `@supabase/supabase-js` 2.120.0 e o CLI 3.5.0.
+
+**Code-review (medium), 5 achados:**
+- **Corrigidos (2):** `session_expired` (401 `sessao_invalida`) e `user_banned` (403 `usuario_inativo`) caíam em 500; a senha atual acima de 72 bytes saía como 400 de entrada, e agora é 401 `senha_atual_incorreta`, como qualquer senha errada.
+- **Conferido sem mudança (1):** a RPC pelo cliente admin filtra pelo id do próprio chamador (do JWT), mais estrito que o tenant (`supabase/CLAUDE.md §8`).
+- **Riscos registrados na §8 do plano (2):** a corrida com a desativação entre o gate e a RPC; as tentativas da senha atual com uma sessão roubada (o Auth limita por IP, não por usuário).
+- Também na §8: a conferência da senha atual é do Auth (o `config diff` e a integração de todo PR a protegem); a troca no Auth sem o registro, se a RPC falhar depois.
+
+**Para o Danilo:**
+- autorizar a pendência **#5** no `CLAUDE.md §5` (o assunto deste STEP);
+- os complementos propostos: **#25** (o HIBP também no Dashboard) e **#28** (o lockfile no `supabase/CLAUDE.md §8` com o CLI 3.4.0);
+- conferir na produção que o provedor de e-mail continua ligado e o HIBP também (o advisor só acusa quando houver usuário).
+
+**Proposta para a Fase 2:** a tela de troca obrigatória pede a senha atual (a provisória) com a nova; o 401 `senha_atual_incorreta` vai para o campo da senha atual, e o 400 `entrada_invalida`, para os campos.
+
+Fora do commit: `.claude/`. Próximo: o CI do PR, depois a aprovação. |
 
 ---
 

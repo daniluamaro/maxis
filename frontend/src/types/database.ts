@@ -194,6 +194,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      registrar_senha_alterada: {
+        Args: { usuario_id: string }
+        Returns: undefined
+      }
       registrar_usuario_provisionado: {
         Args: {
           ator_profile_id: string

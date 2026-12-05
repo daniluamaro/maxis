@@ -10,10 +10,12 @@ import { problemasDaSenha } from '../_shared/senha.ts';
 import {
   cadastrarPelaApi,
   chamar,
+  type Criado,
+  criadoDe,
   entrar,
+  erroEsperado,
   lerAmbiente,
   literal,
-  type Resposta,
   sql,
 } from './apoio.ts';
 
@@ -41,40 +43,6 @@ const ORIGEM_DE_PRODUCAO = 'https://maxis.vemperformar.com.br';
 
 function emailDaExecucao(nome: string): string {
   return `int-${execucao}-${nome}@exemplo.test`;
-}
-
-// O log do CI é público: a mensagem de uma falha leva só o erro, nunca o `data` (que traria a
-// senha provisória de um usuário criado por engano)
-function erroEsperado(resposta: Resposta, status: number, codigo: string): void {
-  assertEquals(
-    [resposta.status, resposta.corpo?.error?.codigo],
-    [status, codigo],
-    JSON.stringify(resposta.corpo?.error ?? { status: resposta.status }),
-  );
-}
-
-interface Criado {
-  readonly id: string;
-  readonly email: string;
-  readonly senha: string;
-  readonly papel: string;
-  readonly tenantId: string;
-  readonly ator: string;
-}
-
-function criadoDe(
-  resposta: Resposta,
-  papel: string,
-  tenantId: string,
-  ator: string,
-): Criado {
-  assertEquals(resposta.status, 201, JSON.stringify(resposta.corpo?.error));
-  const data = resposta.corpo?.data ?? {};
-  const { profile_id, email, senha_provisoria } = data;
-  assert(typeof profile_id === 'string' && typeof email === 'string');
-  assert(typeof senha_provisoria === 'string');
-  assertEquals(Object.keys(data).sort(), ['email', 'profile_id', 'senha_provisoria']);
-  return { id: profile_id, email, senha: senha_provisoria, papel, tenantId, ator };
 }
 
 Deno.test('provisionar-usuario no dev', async (t) => {
@@ -220,14 +188,18 @@ Deno.test('provisionar-usuario no dev', async (t) => {
     },
   );
 
-  // A troca de senha é a `trocar-senha` (STEP 1.10): aqui, só a marca, no usuário da execução
+  // A saída da senha provisória pela `trocar-senha` (STEP 1.10), como o app faz no 1º login
   let tokenDoMaster = '';
+  let senhaDoMaster = '';
   await t.step('com a senha provisória trocada, o master_admin cria admin e user', async () => {
     assert(master);
-    await sql(
-      `update public.profiles set senha_provisoria = false where id = ${literal(master.id)}`,
-    );
-    tokenDoMaster = await entrar(ambiente, master.email, master.senha);
+    senhaDoMaster = `Dono${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}9`;
+    const troca = await chamar(ambiente, 'trocar-senha', {
+      token: await entrar(ambiente, master.email, master.senha),
+      corpo: { senha_atual: master.senha, nova_senha: senhaDoMaster },
+    });
+    assertEquals(troca.status, 200, JSON.stringify(troca.corpo?.error));
+    tokenDoMaster = await entrar(ambiente, master.email, senhaDoMaster);
 
     for (const papel of ['admin', 'user']) {
       const resposta = await chamar(ambiente, FUNCAO, {
@@ -289,7 +261,9 @@ Deno.test('provisionar-usuario no dev', async (t) => {
         confirmado: boolean;
       }>(`
       select p.id::text, to_jsonb(p) as profile,
-        (select coalesce(jsonb_agg(to_jsonb(e) - 'id' - 'created_at'), '[]'::jsonb)
+        (select coalesce(
+           jsonb_agg(to_jsonb(e) - 'id' - 'created_at' order by e.created_at), '[]'::jsonb
+         )
          from public.eventos_auditoria as e where e.alvo_id = p.id) as eventos,
         (select u.email_confirmed_at is not null from auth.users as u where u.id = p.id) as confirmado
       from public.profiles as p where p.id in (${ids})
@@ -316,19 +290,32 @@ Deno.test('provisionar-usuario no dev', async (t) => {
           },
           criado.email,
         );
-        assertEquals(linha.eventos, [{
+        const criacao = {
           tenant_id: criado.tenantId,
           ator_profile_id: criado.ator,
           acao: 'usuario.criado',
           alvo_tabela: 'profiles',
           alvo_id: criado.id,
           detalhes: { papel: criado.papel },
-        }]);
-        assert(linha.confirmado, `${criado.email} sem e-mail confirmado`);
-        assertFalse(
-          JSON.stringify(linha).includes(criado.senha),
-          `senha no banco: ${criado.email}`,
+        };
+        // O master_admin saiu da senha provisória pela `trocar-senha`: o rastro dela vem depois
+        const troca = {
+          tenant_id: criado.tenantId,
+          ator_profile_id: criado.id,
+          acao: 'usuario.senha_alterada',
+          alvo_tabela: 'profiles',
+          alvo_id: criado.id,
+          detalhes: { obrigatoria: true },
+        };
+        assertEquals(
+          linha.eventos,
+          criado.papel === 'master_admin' ? [criacao, troca] : [criacao],
+          criado.email,
         );
+        assert(linha.confirmado, `${criado.email} sem e-mail confirmado`);
+        for (const senha of [criado.senha, senhaDoMaster]) {
+          assertFalse(JSON.stringify(linha).includes(senha), `senha no banco: ${criado.email}`);
+        }
       }
     },
   );
