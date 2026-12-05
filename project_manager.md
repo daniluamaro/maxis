@@ -1482,7 +1482,10 @@ Fora do commit: `.claude/`. Próximo: o run verde do `integracao`, depois a apro
 1. a senha atual exigida também na troca obrigatória (decisão do Danilo; o Auth passa a exigir em toda troca);
 2. a troca pelo endpoint do próprio usuário, não pelo admin: o encerramento das demais sessões é do Auth, no mesmo passo;
 3. o profile e o evento pela RPC transacional (decisão do Danilo), e não o `registrarEvento` do 1.8;
-4. o CLI 3.0.0 → 3.4.0, para a chave do `config.toml`.
+4. o CLI 3.0.0 → 3.4.0, para a chave do `config.toml`;
+5. o `cross-spawn` 7.0.6 → 7.1.2 no lockfile (decisão do Danilo, 05/12/2026). O job `frontend` do PR caiu no `npm audit` com um alerta crítico novo (GHSA-ghv9-86vm-4v8m) e dois altos (GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), publicados em 01/12 e 04/12, depois do último CI verde do `main`. É dependência só de desenvolvimento (vem do ESLint), as três falhas são só do Windows, e o `main` tinha a mesma versão. A 7.1.2 fica na faixa `^7.0.6` do ESLint, sem mudar o `package.json`; a 8.0.0 tem mudanças incompatíveis. Conferido: integridade igual à do registro, `npm audit signatures` ok, `npm audit --omit=dev` 0, todas as dependências com 11 moderados (a base) e nenhum alto ou crítico, cinco portões verdes.
+
+**Decidido para depois (Danilo, 05/12/2026):** os moderados do `minimatch`, a base aceita no STEP 0.12 porque não tinham correção, agora têm: ESLint 10.16.0 e typescript-eslint 8.74.0, sem versão major. Vão num PR de dependências próprio, fora do 1.10.
 
 **Achados:**
 - ao ligar o HIBP no Dashboard, o provedor de e-mail do dev ficou desligado (`email_provider_disabled` no login; no `config diff`, `auth.email.enable_signup` remoto falso). O `config push` do dev restaurou o `config.toml`. A produção ficou só com a diferença esperada;
