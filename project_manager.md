@@ -69,7 +69,7 @@
 **Status:** 🔄 Em andamento — aberta em 14/11/2026, com o plano revisado para o projeto de dev online (pendência #10) e aprovado pelo Danilo (PR #16).
 **Objetivo:** construir e provar por testes a fundação de segurança multi-tenant (schema base, RLS por `tenant_id`, provisionamento por Edge Function, troca da própria senha, primeiro `super_admin`), antes de qualquer tela depender dela.
 
-**Plano:** `docs/plans/fase-01-dados-seguranca.md` (12 STEPs). Decisões 10–13 da revisão para o dev online; pendência #24 proposta e aplicada no STEP 1.9; #26 proposta e aplicada no STEP 1.5.
+**Plano:** `docs/plans/fase-01-dados-seguranca.md` (12 STEPs). Decisões 10–13 da revisão para o dev online; pendência #24 proposta e aplicada no STEP 1.9; #26 proposta e aplicada no STEP 1.5; #5 aplicada no STEP 1.10.
 
 **Entregáveis** *(espelho da §9 do plano)*
 
@@ -105,7 +105,7 @@
 | 2 | `CLAUDE.md §8` | MCPs Supabase e Context7 autenticam via OAuth (`/mcp`), sem PAT/API key; `supabase/agent-skills` já vem no plugin oficial `supabase`. | ✅ Aplicada em 02/11/2026 |
 | 3 | `CLAUDE.md §2/§5` · `supabase/CLAUDE.md §9` · `frontend/CLAUDE.md §11` | Chaves novas nos dois projetos: `sb_publishable_…` no frontend (`VITE_SUPABASE_PUBLISHABLE_KEY`) e `sb_secret_…` só nas Edge Functions (`SUPABASE_SECRET_KEYS`, injetada pela plataforma); legadas `anon`/`service_role` desativadas. Verificado no STEP 0.10: os dois projetos nasceram com as duas famílias ativas, e as legadas param de funcionar no fim de 2026. | ✅ Aplicada em 07/11/2026 |
 | 4 | `CLAUDE.md §7` | Tornar canônicos os tokens do mockup ausentes no §7 (`--gold-bright` só na sidebar, `--gold-dim` só no logo, `--radius`, `--shadow-md`); item ativo da sidebar passa a usar `--gold` com transparência no lugar de `rgba(212,175,55)`. **Aplicar antes da Fase 0** (o shadcn exige `--radius`). | ✅ Aplicada em 02/11/2026 |
-| 5 | `CLAUDE.md §5` | Escrita em `profiles` só via Edge Function, **inclusive a troca da própria senha** (Edge Function `trocar-senha`), no lugar de "única exceção: RPC de troca da própria senha". Mais estrito: não há caminho para desmarcar a senha provisória sem trocá-la. | Aprovada · aplicar sob autorização (até o fechamento da Fase 1) |
+| 5 | `CLAUDE.md §5` | Escrita em `profiles` só via Edge Function, **inclusive a troca da própria senha** (Edge Function `trocar-senha`), no lugar de "única exceção: RPC de troca da própria senha". Mais estrito: não há caminho para desmarcar a senha provisória sem trocá-la. | ✅ Aplicada em 12/12/2026, no PR do STEP 1.10, com o texto proposto nele (a Edge Function grava direto ou por RPC que só a `service_role` executa) |
 | 6 | `CLAUDE.md §2` | Incluir na stack **react-hook-form + zod** para formulários (padrão do componente Form do shadcn; zod também nas Edge Functions). | Aprovada · aplicar sob autorização (até o fechamento da Fase 2) |
 | 7 | `CLAUDE.md §4` | Esclarecer o "login minimalista": o botão de mostrar/ocultar senha **dentro do campo** é permitido; seguem proibidos "esqueci a senha", cadastro e login social. | Aprovada · aplicar sob autorização (até o fechamento da Fase 2) |
 | 8 | `CLAUDE.md §6` + `frontend/CLAUDE.md §4` | Registro aberto em **painel lateral com o id como 4º segmento opcional** da rota: `/modulo/funcionalidade/aba/<id>`. Deep link e refresh reabrem o painel; fechar volta à lista. Convenção de todo cadastro. | Aprovada · aplicar sob autorização (até o fechamento da Fase 4) |
