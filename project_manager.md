@@ -1509,6 +1509,20 @@ Fora do commit: `.claude/`. Próximo: o run verde do `integracao`, depois a apro
 **Proposta para a Fase 2:** a tela de troca obrigatória pede a senha atual (a provisória) com a nova; o 401 `senha_atual_incorreta` vai para o campo da senha atual, e o 400 `entrada_invalida`, para os campos.
 
 Fora do commit: `.claude/`. Próximo: o CI do PR, depois a aprovação. |
+| 12/12/2026 | Danilo aprova o STEP 1.10 (PR #26) e autoriza a pendência **#5**, aplicada no `CLAUDE.md §5` neste PR.
+
+**CI do PR:**
+- 1º run (04/12/2026): `banco`, `edge-functions` e `integracao` verdes; o `frontend` caiu no `npm audit` com o alerta crítico novo do `cross-spawn` (desvio 5, decidido pelo Danilo em 05/12/2026);
+- run 47545129837 (05/12/2026, commit `e8802df`), na 1ª tentativa: os quatro jobs verdes; no `integracao`, a `provisionar-usuario` e a `trocar-senha` publicadas no dev, e as 2 suítes com 21 passos em 54 s.
+
+**Aceitos com o "ok" do merge:**
+- os cinco desvios do registro do STEP: a senha atual também na troca obrigatória; o endpoint do próprio usuário no Auth; a RPC transacional; o CLI 3.4.0; o `cross-spawn` 7.1.2;
+- os riscos registrados na §8 do plano;
+- a proposta da Fase 2: a tela da troca obrigatória pede a senha atual (a provisória) junto com a nova.
+
+**Seguem propostos**, para aplicar só com autorização, até o fechamento da Fase 1: o complemento da **#25** (o HIBP no Dashboard) e a **#28** (o lockfile com o CLI 3.4.0). Fica para depois o PR de dependências dos moderados do `minimatch`.
+
+**No merge:** a migration `20261128204324` pelo `db push`, o `require_current_password` pelo `config push` e a `trocar-senha` publicada na produção pelo deploy-backend. O resultado e a conferência pós-merge entram no 1º commit da branch do STEP 1.11. |
 
 ---
 
