@@ -208,7 +208,7 @@ Nenhuma tela nesta fase — a Fase 2 consome o que for entregue aqui.
 - [ ] Advisors de segurança e performance do dev e da produção: zero alerta de segurança
 - [ ] Tipos do frontend conferidos contra o schema final da fase (regenerados a cada migration, `supabase/CLAUDE.md §2`)
 - [ ] `modelo-dados.md` conferido contra o banco real do dev e da produção (MCP; a produção somente leitura)
-- [ ] Pendência de governança #5 aplicada no `CLAUDE.md §5` *(sob autorização)*
+- [x] Pendência de governança #5 aplicada no `CLAUDE.md §5` *(sob autorização; aplicada em 12/12/2026, no PR do STEP 1.10)*
 - [ ] `project_manager.md`: entregáveis ✅, Fase 1 ✅, progresso, log; fase ativa → Fase 2
 
 **Verificação:** todos os critérios de aceite (§5) conferidos.

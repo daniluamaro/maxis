@@ -79,7 +79,7 @@ Não há servidor Node próprio. O "backend" **é** o Supabase, versionado na pa
 - A **chave secreta** (`sb_secret_…`) **nunca** no frontend, no build, em secret do frontend ou em arquivo versionado. Só no ambiente das **Edge Functions**, onde a plataforma a injeta.
 - A chave **publishable** (`sb_publishable_…`) é pública por design; a **RLS** é quem protege. Nenhum dado de um tenant acessível por outro, em hipótese alguma.
 - Chaves legadas (`anon`/`service_role`, JWT): **desativadas** nos dois projetos.
-- Criação de usuário e qualquer escrita privilegiada: só em **Edge Function** com a chave secreta. Escrita em `profiles` só via Edge Function/RPC restrito (única exceção: RPC de troca da própria senha).
+- Criação de usuário e qualquer escrita privilegiada: só em **Edge Function** com a chave secreta. Escrita em `profiles` só via Edge Function — inclusive a troca da própria senha (`trocar-senha`, que exige a senha atual) —, direto ou por RPC que só a `service_role` executa; o cliente não escreve em `profiles` e não tem caminho para desmarcar a senha provisória sem trocar a senha.
 - Supabase → Auth → Email, **nos dois projetos**: **cadastro público desabilitado**. Site URL e Redirect = `https://maxis.vemperformar.com.br` (o dev aceita também o localhost de desenvolvimento).
 - Segredos locais em `.env.local` (no `.gitignore`). Nenhum segredo versionado.
 
